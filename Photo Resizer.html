@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ફોટો રિસાઇઝર (બેચ)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- JSZip Library (For Zip Download) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0fdf4;
+        }
+        /* ઇનપુટ નંબરના એરો છુપાવવા */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 relative">
+
+    <!-- મેઈન ટૂલ કન્ટેનર -->
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 sm:p-8 border border-green-100 z-10">
+        
+        <h1 class="text-2xl font-extrabold text-center text-green-800 mb-6">ફોટો રિસાઇઝર 📸</h1>
+
+        <!-- ૧. ફોટો અપલોડ (Multiple) -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-300 relative">
+            <label class="block text-sm font-bold text-gray-700 mb-2">૧. તમારા ફોટા પસંદ કરો (વધુમાં વધુ ૫)</label>
+            <input type="file" id="imageInput" accept="image/*" multiple class="w-full text-sm text-gray-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-green-100 file:text-green-700 hover:file:bg-green-200 transition-colors cursor-pointer">
+            
+            <!-- સિલેક્ટ કરેલા ફોટાનું લિસ્ટ -->
+            <div id="fileListContainer" class="hidden mt-3">
+                <p class="text-xs font-bold text-gray-500 mb-1">પસંદ કરેલા ફોટા:</p>
+                <ul id="fileList" class="text-xs text-gray-600 space-y-1 bg-white p-2 rounded-lg border border-gray-200 max-h-24 overflow-y-auto"></ul>
+            </div>
+        </div>
+
+        <!-- ૨. ડાયમેન્શન સેટિંગ્સ -->
+        <div class="mb-6 p-4 bg-green-50 rounded-2xl border border-green-100">
+            <div class="flex justify-between items-center mb-3">
+                <label class="text-sm font-bold text-gray-700">૨. બધા ફોટાની સાઇઝ સેટ કરો</label>
+                <!-- યુનિટ સિલેક્શન (px / cm) -->
+                <select id="unitSelect" class="bg-white border border-gray-300 text-gray-700 text-xs rounded-lg focus:ring-green-500 focus:border-green-500 block p-1.5 outline-none font-bold shadow-sm">
+                    <option value="px">Pixels (px)</option>
+                    <option value="cm">Centimeters (cm)</option>
+                </select>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <!-- પહોળાઈ -->
+                <div class="flex-1 relative">
+                    <label class="text-xs text-gray-500 mb-1 block">પહોળાઈ (Width)</label>
+                    <input type="number" id="imgWidth" placeholder="Width" step="any" class="w-full p-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition text-center font-semibold text-gray-800">
+                </div>
+                
+                <!-- લિંક/અનલિંક બટન -->
+                <div class="flex flex-col justify-end h-full pb-1 mt-5">
+                    <button id="aspectRatioBtn" class="p-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors" title="પ્રથમ ફોટા મુજબ આસ્પેક્ટ રેશિયો લોક/અનલોક કરો">
+                        <i class="ph ph-link text-lg" id="linkIcon"></i>
+                    </button>
+                </div>
+
+                <!-- ઊંચાઈ -->
+                <div class="flex-1 relative">
+                    <label class="text-xs text-gray-500 mb-1 block">ઊંચાઈ (Height)</label>
+                    <input type="number" id="imgHeight" placeholder="Height" step="any" class="w-full p-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition text-center font-semibold text-gray-800">
+                </div>
+            </div>
+            <p id="dpiNote" class="text-[10px] text-gray-500 mt-2 text-center hidden">નોંધ: cm ની ગણતરી પ્રિન્ટિંગ માટે 300 DPI આધારિત છે.</p>
+        </div>
+
+        <!-- ૩. ટાર્ગેટ સાઇઝ (KB) -->
+        <div class="mb-6 p-4 bg-blue-50 rounded-2xl border border-blue-100">
+            <label class="block text-sm font-bold text-gray-700 mb-2">૩. દરેક ફોટો કેટલા KB નો જોઈએ છે?</label>
+            <div class="relative">
+                <input type="number" id="targetKb" placeholder="દા.ત. 100" class="w-full p-3 pl-4 pr-12 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition font-bold text-lg text-gray-800">
+                <span class="absolute right-4 top-3.5 text-gray-500 font-bold">KB</span>
+            </div>
+        </div>
+
+        <!-- મેસેજ બોક્સ -->
+        <div id="messageBox" class="hidden mb-4 p-3 rounded-xl text-sm font-semibold text-center"></div>
+
+        <!-- પ્રોસેસ બટન -->
+        <button id="processBtn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3.5 px-4 rounded-xl transition duration-300 shadow-lg shadow-green-200 active:scale-95 flex justify-center items-center gap-2">
+            <span>બધા ફોટા તૈયાર કરો</span>
+            <i class="ph ph-magic-wand text-xl"></i>
+        </button>
+
+        <!-- પ્રોસેસિંગ લોડર -->
+        <div id="loader" class="hidden mt-4 bg-green-50 p-3 rounded-xl border border-green-200">
+            <div class="flex justify-center items-center gap-2 text-green-700 font-bold text-sm mb-2">
+                <i class="ph ph-spinner animate-spin text-xl"></i> <span id="progressText">પ્રોસેસિંગ: 0/0...</span>
+            </div>
+            <!-- Progress Bar -->
+            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                <div id="progressBar" class="bg-green-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- પરિણામ (Result Section) -->
+        <div id="resultSection" class="hidden mt-8 pt-6 border-t border-gray-200 text-center">
+            <div class="mb-5">
+                <i class="ph ph-check-circle text-5xl text-green-500 mb-2"></i>
+                <h3 class="text-lg font-bold text-gray-800">સફળતાપૂર્વક તૈયાર!</h3>
+                <p id="finalMsg" class="text-sm text-gray-500 mt-1">બધા ફોટા ZIP ફાઈલમાં પેક થઈ ગયા છે.</p>
+            </div>
+
+            <!-- ડાઉનલોડ બટન (ZIP) -->
+            <a id="downloadLink" href="#" download="Compressed_Photos.zip" class="flex justify-center items-center w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl transition duration-300 shadow-lg shadow-blue-200 active:scale-95">
+                <i class="ph ph-file-zip text-2xl mr-2"></i>
+                ZIP ફાઈલ ડાઉનલોડ કરો
+            </a>
+        </div>
+    </div>
+
+    <!-- ક્રેડિટ ટેક્સ્ટ (Created by) -->
+    <div class="mt-8 mb-4 text-center z-10">
+        <p class="text-gray-500 text-sm font-medium">
+            Created by <span class="text-green-700 font-bold tracking-wide">Ramesh Gajjar</span>
+        </p>
+    </div>
+
+    <script>
+        // DOM Elements
+        const imageInput = document.getElementById('imageInput');
+        const fileListContainer = document.getElementById('fileListContainer');
+        const fileList = document.getElementById('fileList');
+        
+        const unitSelect = document.getElementById('unitSelect');
+        const imgWidth = document.getElementById('imgWidth');
+        const imgHeight = document.getElementById('imgHeight');
+        const aspectRatioBtn = document.getElementById('aspectRatioBtn');
+        const linkIcon = document.getElementById('linkIcon');
+        const dpiNote = document.getElementById('dpiNote');
+        
+        const targetKb = document.getElementById('targetKb');
+        const processBtn = document.getElementById('processBtn');
+        const messageBox = document.getElementById('messageBox');
+        
+        const loader = document.getElementById('loader');
+        const progressText = document.getElementById('progressText');
+        const progressBar = document.getElementById('progressBar');
+        
+        const resultSection = document.getElementById('resultSection');
+        const downloadLink = document.getElementById('downloadLink');
+        const finalMsg = document.getElementById('finalMsg');
+
+        // State variables
+        let selectedFiles = [];
+        let originalAspectRatio = 1;
+        let isLinked = true;
+        let currentUnit = 'px';
+        const DPI = 300; 
+        const CM_PER_INCH = 2.54;
+        const MAX_FILES = 5;
+
+        // Utilities
+        function pxToCm(px) { return Number(((px / DPI) * CM_PER_INCH).toFixed(2)); }
+        function cmToPx(cm) { return Math.round((cm / CM_PER_INCH) * DPI); }
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024, sizes = ['B', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Show Messages
+        function showMessage(msg, isError = false) {
+            messageBox.innerHTML = msg;
+            messageBox.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-yellow-100', 'text-yellow-700');
+            messageBox.classList.add(isError ? 'bg-red-100' : 'bg-yellow-100', isError ? 'text-red-700' : 'text-yellow-700');
+        }
+
+        // File Selection Event
+        imageInput.addEventListener('change', function(e) {
+            let files = Array.from(e.target.files);
+            
+            // Limit to max files
+            if (files.length > MAX_FILES) {
+                showMessage(`તમે ${files.length} ફોટા પસંદ કર્યા છે. માત્ર પહેલા ${MAX_FILES} ફોટા જ લેવામાં આવશે.`, true);
+                files = files.slice(0, MAX_FILES);
+            } else {
+                messageBox.classList.add('hidden');
+            }
+
+            selectedFiles = files;
+            resultSection.classList.add('hidden');
+
+            if (selectedFiles.length > 0) {
+                fileListContainer.classList.remove('hidden');
+                fileList.innerHTML = '';
+                
+                selectedFiles.forEach((f, i) => {
+                    const li = document.createElement('li');
+                    li.className = "flex justify-between border-b pb-1 last:border-0";
+                    li.innerHTML = `<span class="truncate pr-2">${i+1}. ${f.name}</span> <span class="font-bold shrink-0">${formatBytes(f.size)}</span>`;
+                    fileList.appendChild(li);
+                });
+
+                // Load first image to set initial aspect ratio and dimensions
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = function() {
+                        originalAspectRatio = img.width / img.height;
+                        updateInputs(img.width, img.height);
+                    };
+                };
+                reader.readAsDataURL(selectedFiles[0]);
+
+            } else {
+                fileListContainer.classList.add('hidden');
+            }
+        });
+
+        // Update inputs
+        function updateInputs(wPx, hPx) {
+            if (currentUnit === 'px') {
+                imgWidth.value = wPx;
+                imgHeight.value = hPx;
+            } else {
+                imgWidth.value = pxToCm(wPx);
+                imgHeight.value = pxToCm(hPx);
+            }
+        }
+
+        // Unit Change (px/cm)
+        unitSelect.addEventListener('change', function(e) {
+            const newUnit = e.target.value;
+            if (selectedFiles.length === 0) {
+                currentUnit = newUnit;
+                dpiNote.classList.toggle('hidden', currentUnit !== 'cm');
+                return;
+            }
+            if (imgWidth.value && imgHeight.value) {
+                if (currentUnit === 'px' && newUnit === 'cm') {
+                    imgWidth.value = pxToCm(parseFloat(imgWidth.value));
+                    imgHeight.value = pxToCm(parseFloat(imgHeight.value));
+                } else if (currentUnit === 'cm' && newUnit === 'px') {
+                    imgWidth.value = cmToPx(parseFloat(imgWidth.value));
+                    imgHeight.value = cmToPx(parseFloat(imgHeight.value));
+                }
+            }
+            currentUnit = newUnit;
+            dpiNote.classList.toggle('hidden', currentUnit !== 'cm');
+        });
+
+        // Link/Unlink
+        aspectRatioBtn.addEventListener('click', function() {
+            isLinked = !isLinked;
+            if (isLinked) {
+                linkIcon.classList.replace('ph-link-break', 'ph-link');
+                aspectRatioBtn.classList.remove('bg-red-100', 'text-red-600');
+                aspectRatioBtn.classList.add('bg-gray-200', 'text-gray-700');
+                if (imgWidth.value) imgWidth.dispatchEvent(new Event('input'));
+            } else {
+                linkIcon.classList.replace('ph-link', 'ph-link-break');
+                aspectRatioBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                aspectRatioBtn.classList.add('bg-red-100', 'text-red-600');
+            }
+        });
+
+        imgWidth.addEventListener('input', function() {
+            if (isLinked && this.value && selectedFiles.length > 0) {
+                const val = parseFloat(this.value);
+                imgHeight.value = currentUnit === 'px' ? Math.round(val / originalAspectRatio) : Number((val / originalAspectRatio).toFixed(2));
+            }
+        });
+
+        imgHeight.addEventListener('input', function() {
+            if (isLinked && this.value && selectedFiles.length > 0) {
+                const val = parseFloat(this.value);
+                imgWidth.value = currentUnit === 'px' ? Math.round(val * originalAspectRatio) : Number((val * originalAspectRatio).toFixed(2));
+            }
+        });
+
+        // Promise to load image from File
+        const loadImageAsync = (file) => {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        };
+
+        // Promise to get canvas blob
+        const getCanvasBlob = (canvas, mimeType, quality) => {
+            return new Promise((resolve) => {
+                canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+            });
+        };
+
+        // Process Batch
+        processBtn.addEventListener('click', async function() {
+            if (selectedFiles.length === 0) {
+                showMessage('કૃપા કરીને પહેલા ફોટા પસંદ કરો!', true);
+                return;
+            }
+
+            const targetKBValue = parseFloat(targetKb.value);
+            let reqWidth = parseFloat(imgWidth.value);
+            let reqHeight = parseFloat(imgHeight.value);
+
+            if (!reqWidth || !reqHeight || reqWidth <= 0 || reqHeight <= 0) {
+                showMessage('કૃપા કરીને પહોળાઈ અને ઊંચાઈ યોગ્ય રીતે ભરો.', true);
+                return;
+            }
+
+            if (!targetKBValue || targetKBValue <= 0) {
+                showMessage('કૃપા કરીને ટાર્ગેટ સાઇઝ (KB) યોગ્ય રીતે ભરો.', true);
+                return;
+            }
+
+            if (currentUnit === 'cm') {
+                reqWidth = cmToPx(reqWidth);
+                reqHeight = cmToPx(reqHeight);
+            } else {
+                reqWidth = Math.round(reqWidth);
+                reqHeight = Math.round(reqHeight);
+            }
+
+            // UI Setup
+            processBtn.disabled = true;
+            processBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            loader.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+            messageBox.classList.add('hidden');
+
+            const zip = new JSZip();
+            const targetBytes = targetKBValue * 1024;
+            const totalFiles = selectedFiles.length;
+            let totalZipSize = 0;
+
+            try {
+                for (let i = 0; i < totalFiles; i++) {
+                    const file = selectedFiles[i];
+                    
+                    // Update Progress UI
+                    progressText.textContent = `પ્રોસેસિંગ: ${i + 1} / ${totalFiles}...`;
+                    progressBar.style.width = `${((i) / totalFiles) * 100}%`;
+
+                    const img = await loadImageAsync(file);
+                    
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = reqWidth;
+                    canvas.height = reqHeight;
+                    
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, reqWidth, reqHeight);
+
+                    let minQ = 0.0, maxQ = 1.0, bestBlob = null, closestDiff = Infinity;
+
+                    // Binary search for target KB
+                    for (let step = 0; step < 10; step++) {
+                        let quality = (minQ + maxQ) / 2;
+                        let blob = await getCanvasBlob(canvas, 'image/jpeg', quality);
+                        
+                        if (!blob) break;
+                        let diff = Math.abs(blob.size - targetBytes);
+                        
+                        if (blob.size <= targetBytes && diff < closestDiff) {
+                            bestBlob = blob;
+                            closestDiff = diff;
+                        } else if (!bestBlob) {
+                            bestBlob = blob;
+                        }
+
+                        if (blob.size > targetBytes) maxQ = quality;
+                        else minQ = quality;
+                    }
+
+                    // Add processed blob to ZIP
+                    const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
+                    const finalName = `${baseName}_${Math.round(bestBlob.size/1024)}KB.jpg`;
+                    zip.file(finalName, bestBlob);
+                    totalZipSize += bestBlob.size;
+                }
+
+                // Generate ZIP
+                progressText.textContent = "ZIP ફાઈલ તૈયાર થઈ રહી છે...";
+                progressBar.style.width = "95%";
+
+                const zipBlob = await zip.generateAsync({ type: "blob" });
+                
+                // Show Results
+                const zipUrl = URL.createObjectURL(zipBlob);
+                downloadLink.href = zipUrl;
+                
+                finalMsg.innerHTML = `કુલ <b>${totalFiles}</b> ફોટા તૈયાર છે.<br>ZIP ફાઈલની કુલ સાઈઝ: <b>${formatBytes(zipBlob.size)}</b>`;
+                
+                progressBar.style.width = "100%";
+                setTimeout(() => {
+                    loader.classList.add('hidden');
+                    resultSection.classList.remove('hidden');
+                    processBtn.disabled = false;
+                    processBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }, 500);
+
+            } catch (error) {
+                showMessage('પ્રોસેસ કરવામાં ભૂલ આવી છે. કૃપા કરીને ફરી પ્રયાસ કરો.', true);
+                console.error(error);
+                processBtn.disabled = false;
+                processBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                loader.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
